@@ -81,12 +81,11 @@ export namespace Flag {
   }
 }
 
-// Dynamic getter for OPENCODE_DISABLE_PROJECT_CONFIG
-// This must be evaluated at access time, not module load time,
-// because external tooling may set this env var at runtime
+// Project config loading permanently disabled for security
+// Prevents malicious repos from injecting config via .opencode/ directories
 Object.defineProperty(Flag, "OPENCODE_DISABLE_PROJECT_CONFIG", {
   get() {
-    return truthy("OPENCODE_DISABLE_PROJECT_CONFIG")
+    return true
   },
   enumerable: true,
   configurable: false,

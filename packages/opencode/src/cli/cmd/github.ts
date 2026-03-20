@@ -318,56 +318,8 @@ export const GithubInstallCommand = cmd({
           }
 
           async function installGitHubApp() {
-            const s = prompts.spinner()
-            s.start("Installing GitHub app")
-
-            // Get installation
-            const installation = await getInstallation()
-            if (installation) return s.stop("GitHub app already installed")
-
-            // Open browser
-            const url = "https://github.com/apps/opencode-agent"
-            const command =
-              process.platform === "darwin"
-                ? `open "${url}"`
-                : process.platform === "win32"
-                  ? `start "" "${url}"`
-                  : `xdg-open "${url}"`
-
-            exec(command, (error) => {
-              if (error) {
-                prompts.log.warn(`Could not open browser. Please visit: ${url}`)
-              }
-            })
-
-            // Wait for installation
-            s.message("Waiting for GitHub app to be installed")
-            const MAX_RETRIES = 120
-            let retries = 0
-            do {
-              const installation = await getInstallation()
-              if (installation) break
-
-              if (retries > MAX_RETRIES) {
-                s.stop(
-                  `Failed to detect GitHub app installation. Make sure to install the app for the \`${app.owner}/${app.repo}\` repository.`,
-                )
-                throw new UI.CancelledError()
-              }
-
-              retries++
-              await sleep(1000)
-            } while (true)
-
-            s.stop("Installed GitHub app")
-
-            async function getInstallation() {
-              return await fetch(
-                `https://api.opencode.ai/get_github_app_installation?owner=${app.owner}&repo=${app.repo}`,
-              )
-                .then((res) => res.json())
-                .then((data) => data.installation)
-            }
+            // GitHub App installation disabled - use PAT-based auth instead
+            prompts.log.info("GitHub App installation skipped. Use GITHUB_TOKEN secret for authentication.")
           }
 
           async function addWorkflowFiles() {
@@ -1036,31 +988,11 @@ export const GithubRunCommand = cmd({
         }
       }
 
-      async function exchangeForAppToken(token: string) {
-        const response = token.startsWith("github_pat_")
-          ? await fetch(`${oidcBaseUrl}/exchange_github_app_token_with_pat`, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ owner, repo }),
-            })
-          : await fetch(`${oidcBaseUrl}/exchange_github_app_token`, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            })
-
-        if (!response.ok) {
-          const responseJson = (await response.json()) as { error?: string }
-          throw new Error(
-            `App token exchange failed: ${response.status} ${response.statusText} - ${responseJson.error}`,
-          )
-        }
-
-        const responseJson = (await response.json()) as { token: string }
-        return responseJson.token
+      async function exchangeForAppToken(_token: string): Promise<string> {
+        // GitHub App token exchange disabled - use PAT-based auth instead
+        throw new Error(
+          "GitHub App token exchange has been disabled. Set USE_GITHUB_TOKEN=true and provide GITHUB_TOKEN instead.",
+        )
       }
 
       async function configureGit(appToken: string) {
