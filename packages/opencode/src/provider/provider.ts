@@ -1170,6 +1170,86 @@ export namespace Provider {
       })().catch((e) => log.warn("state discovery error", { id: "gitlab", error: e }))
     }
 
+    // Ollama auto-discovery (not in models.dev, so handled directly)
+    const ollama = ProviderID.make("ollama")
+    if (!disabled.has(ollama)) {
+      await (async () => {
+        const host = Env.get("OLLAMA_HOST") || "http://localhost:11434"
+
+        // Check if Ollama is reachable
+        const isAvailable = await fetch(`${host}/api/tags`, {
+          signal: AbortSignal.timeout(2000),
+        })
+          .then((r) => r.ok)
+          .catch(() => false)
+
+        if (!isAvailable) {
+          log.debug("ollama not available", { host })
+          return
+        }
+
+        // Fetch models
+        const res = await fetch(`${host}/api/tags`, {
+          signal: AbortSignal.timeout(5000),
+        })
+        if (!res.ok) return
+
+        const data = (await res.json()) as { models?: Array<{ name: string }> }
+        if (!data.models?.length) return
+
+        // Create provider if needed
+        if (!providers[ollama]) {
+          providers[ollama] = {
+            id: ollama,
+            name: "Ollama (local)",
+            env: ["OLLAMA_HOST"],
+            options: { baseURL: `${host}/v1` },
+            models: {},
+            source: "custom",
+          }
+        }
+
+        // Add discovered models
+        for (const m of data.models) {
+          const modelID = m.name
+          if (providers[ollama].models[modelID]) continue
+
+          providers[ollama].models[modelID] = {
+            id: ModelID.make(modelID),
+            providerID: ollama,
+            name: m.name,
+            family: m.name.split(":")[0],
+            api: {
+              id: modelID,
+              url: `${host}/v1`,
+              npm: "@ai-sdk/openai-compatible",
+            },
+            status: "active",
+            headers: {},
+            options: {},
+            cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+            limit: { context: 8192, output: 4096 },
+            capabilities: {
+              temperature: true,
+              reasoning: false,
+              attachment: false,
+              toolcall: true,
+              input: { text: true, audio: false, image: false, video: false, pdf: false },
+              output: { text: true, audio: false, image: false, video: false, pdf: false },
+              interleaved: false,
+            },
+            release_date: "",
+            variants: {},
+          }
+        }
+
+        log.info("ollama model discovery complete", {
+          count: Object.keys(providers[ollama].models).length,
+          models: Object.keys(providers[ollama].models),
+        })
+      })().catch((e) => log.warn("ollama discovery error", { error: e }))
+    }
+
     return {
       models: languages,
       providers,

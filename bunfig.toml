@@ -1,3 +1,5 @@
+preload = ["./packages/opencode/node_modules/@opentui/solid/scripts/preload.ts"]
+
 [install]
 exact = true
 
