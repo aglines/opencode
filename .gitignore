@@ -29,3 +29,10 @@ logs/
 *.bun-build
 tsconfig.tsbuildinfo
 scripts/data/
+.opencode/sessions/
+.session-logs/
+.opencode/sessions/*
+docs/
+docs/*
+.opencode/opencode.jsonc
+.opencode/opencode.jsonc

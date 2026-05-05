@@ -1167,6 +1167,15 @@ export namespace Config {
       instructions: z.array(z.string()).optional().describe("Additional instruction files or patterns to include"),
       layout: Layout.optional().describe("@deprecated Always uses stretch layout."),
       permission: Permission.optional(),
+      toolRouting: z
+        .record(
+          z.string(),
+          z.object({
+            model: z.string().describe("Model ID in format 'provider/model'"),
+          }),
+        )
+        .optional()
+        .describe("Route specific tools to different models. Key is tool name (bash, grep, etc.)"),
       tools: z.record(z.string(), z.boolean()).optional(),
       enterprise: z
         .object({

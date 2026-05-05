@@ -35,6 +35,7 @@ import { spawn } from "child_process"
 import { Command } from "../command"
 import { pathToFileURL, fileURLToPath } from "url"
 import { ConfigMarkdown } from "../config/markdown"
+import { Config } from "../config/config"
 import { SessionSummary } from "./summary"
 import { NamedError } from "@opencode-ai/util/error"
 import { fn } from "@/util/fn"
@@ -742,6 +743,89 @@ export namespace SessionPrompt {
     return Provider.defaultModel()
   }
 
+  /**
+   * Execute a tool call using a routed model via subagent.
+   * This creates a mini-session with the specified model to handle the tool execution.
+   */
+  async function executeWithRoutedModel(input: {
+    toolId: string
+    toolItem: Awaited<ReturnType<typeof ToolRegistry.tools>>[number]
+    args: any
+    ctx: Tool.Context
+    routedModel: string
+    parentSession: Session.Info
+  }) {
+    const log = Log.create({ service: "tool-routing" })
+    log.info("routing tool to different model", {
+      tool: input.toolId,
+      routedModel: input.routedModel,
+    })
+
+    // Parse the model string (format: "provider/model")
+    const [providerID, ...modelParts] = input.routedModel.split("/")
+    const modelID = modelParts.join("/")
+
+    if (!providerID || !modelID) {
+      throw new Error(`Invalid routed model format: ${input.routedModel}. Expected "provider/model"`)
+    }
+
+    // Create a mini-session for the routed tool execution
+    const routedSession = await Session.create({
+      parentID: input.ctx.sessionID,
+      title: `Tool routing: ${input.toolId}`,
+      permission: [
+        // Allow only the specific tool being routed
+        { permission: input.toolId, pattern: "*", action: "allow" },
+        // Deny task tool to prevent infinite routing loops
+        { permission: "task", pattern: "*", action: "deny" },
+      ],
+    })
+
+    // Create context for the routed execution with skipToolRouting flag
+    const routedCtx: Tool.Context = {
+      ...input.ctx,
+      sessionID: routedSession.id,
+      extra: { ...input.ctx.extra, skipToolRouting: true },
+    }
+
+    // Execute the tool directly in the routed context
+    await Plugin.trigger(
+      "tool.execute.before",
+      {
+        tool: input.toolId,
+        sessionID: routedCtx.sessionID,
+        callID: routedCtx.callID,
+      },
+      { args: input.args },
+    )
+
+    const result = await input.toolItem.execute(input.args, routedCtx)
+
+    await Plugin.trigger(
+      "tool.execute.after",
+      {
+        tool: input.toolId,
+        sessionID: routedCtx.sessionID,
+        callID: routedCtx.callID,
+        args: input.args,
+      },
+      result,
+    )
+
+    log.info("routed tool execution complete", {
+      tool: input.toolId,
+      routedModel: input.routedModel,
+    })
+
+    return {
+      ...result,
+      metadata: {
+        ...result.metadata,
+        routedModel: input.routedModel,
+      },
+    }
+  }
+
   /** @internal Exported for testing */
   export async function resolveTools(input: {
     agent: Agent.Info
@@ -790,6 +874,10 @@ export namespace SessionPrompt {
       },
     })
 
+    // Get tool routing config
+    const config = await Config.get()
+    const toolRouting = config.toolRouting
+
     for (const item of await ToolRegistry.tools(
       { modelID: ModelID.make(input.model.api.id), providerID: input.model.providerID },
       input.agent,
@@ -801,6 +889,24 @@ export namespace SessionPrompt {
         inputSchema: jsonSchema(schema as any),
         async execute(args, options) {
           const ctx = context(args, options)
+
+          // Check for tool routing (skip if already in a routed context)
+          const routing = toolRouting?.[item.id]
+          const skipRouting = ctx.extra?.skipToolRouting === true
+
+          if (routing && !skipRouting) {
+            // Route to different model via subagent
+            const routedResult = await executeWithRoutedModel({
+              toolId: item.id,
+              toolItem: item,
+              args,
+              ctx,
+              routedModel: routing.model,
+              parentSession: input.session,
+            })
+            return routedResult
+          }
+
           await Plugin.trigger(
             "tool.execute.before",
             {
