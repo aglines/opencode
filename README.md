@@ -20,6 +20,8 @@
 
 [![OpenCode Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://opencode.ai)
 
+> **Fork Note**: Privacy-focused fork with telemetry removed and local Ollama auto-discovery. See [Changes](#changes-from-upstream).
+
 ---
 
 ### Installation
@@ -118,3 +120,22 @@ It's very similar to Claude Code in terms of capability. Here are the key differ
 ---
 
 **Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+
+---
+
+## Changes from Upstream
+
+This fork removes telemetry and external service dependencies for privacy-focused local use.
+
+**Removed:**
+- PostHog, Honeycomb, OpenTelemetry, Turborepo telemetry
+- WebFetch tool, Exa MCP tools (codesearch, websearch)
+- Share feature, remote config fetching
+- Console/account login commands
+- GitHub App auth (use `GITHUB_TOKEN` instead)
+
+**Security:**
+- Project `.opencode/` directory loading disabled (prevents config injection from repos)
+
+**Added:**
+- Auto-discovers local Ollama models on startup
