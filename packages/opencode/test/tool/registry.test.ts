@@ -120,3 +120,96 @@ describe("tool.registry", () => {
     })
   })
 })
+
+describe("privacy hardening", () => {
+  test("webfetch is not in tool registry ids", async () => {
+    await using tmp = await tmpdir({
+      init: async (dir) => {
+        await Bun.write(
+          path.join(dir, "opencode.json"),
+          JSON.stringify({
+            $schema: "https://opencode.ai/config.json",
+          }),
+        )
+      },
+    })
+
+    await Instance.provide({
+      directory: tmp.path,
+      fn: async () => {
+        const ids = await ToolRegistry.ids()
+        expect(ids).not.toContain("webfetch")
+      },
+    })
+  })
+
+  test("codesearch is not in tool registry ids", async () => {
+    await using tmp = await tmpdir({
+      init: async (dir) => {
+        await Bun.write(
+          path.join(dir, "opencode.json"),
+          JSON.stringify({
+            $schema: "https://opencode.ai/config.json",
+          }),
+        )
+      },
+    })
+
+    await Instance.provide({
+      directory: tmp.path,
+      fn: async () => {
+        const ids = await ToolRegistry.ids()
+        expect(ids).not.toContain("codesearch")
+      },
+    })
+  })
+
+  test("websearch is not in tool registry ids", async () => {
+    await using tmp = await tmpdir({
+      init: async (dir) => {
+        await Bun.write(
+          path.join(dir, "opencode.json"),
+          JSON.stringify({
+            $schema: "https://opencode.ai/config.json",
+          }),
+        )
+      },
+    })
+
+    await Instance.provide({
+      directory: tmp.path,
+      fn: async () => {
+        const ids = await ToolRegistry.ids()
+        expect(ids).not.toContain("websearch")
+      },
+    })
+  })
+
+  test("core tools are still present", async () => {
+    await using tmp = await tmpdir({
+      init: async (dir) => {
+        await Bun.write(
+          path.join(dir, "opencode.json"),
+          JSON.stringify({
+            $schema: "https://opencode.ai/config.json",
+          }),
+        )
+      },
+    })
+
+    await Instance.provide({
+      directory: tmp.path,
+      fn: async () => {
+        const ids = await ToolRegistry.ids()
+        // Core tools should still be present
+        expect(ids).toContain("bash")
+        expect(ids).toContain("read")
+        expect(ids).toContain("glob")
+        expect(ids).toContain("grep")
+        expect(ids).toContain("edit")
+        expect(ids).toContain("write")
+        expect(ids).toContain("task")
+      },
+    })
+  })
+})
